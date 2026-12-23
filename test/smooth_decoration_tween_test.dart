@@ -589,6 +589,24 @@ void main() {
         ]);
       });
 
+      test('of shadows with another blur style are like in Flutter', () {
+        for (final BlurStyle from in BlurStyle.values) {
+          for (final BlurStyle to in BlurStyle.values) {
+            final BoxShadow a =
+                BoxShadow(color: kBlue, blurRadius: 2, blurStyle: from);
+            final BoxShadow b =
+                BoxShadow(color: kRed, blurRadius: 6, blurStyle: to);
+            final BoxDecoration result = lerpAt(
+              BoxDecoration(boxShadow: <BoxShadow>[a]),
+              BoxDecoration(boxShadow: <BoxShadow>[b]),
+              0.25,
+            ) as BoxDecoration;
+            expect(result.boxShadow, <BoxShadow>[BoxShadow.lerp(a, b, 0.25)!],
+                reason: '${from.name} to ${to.name}');
+          }
+        }
+      });
+
       test('are interpolated with images', () {
         final BoxDecoration result =
             (lerpAt(kShadowedLinearBox, kRedImageBox, 0.25) as DecorationMix)
@@ -726,6 +744,10 @@ void main() {
       const DottedBox many = DottedBox(8, color: kRed);
       expect(lerpAt(few, many, 0.25),
           DottedBox(2, color: Color.lerp(kBlue, kRed, 0.25)));
+      // Also from a box that knows nothing about it. Like in Flutter, the
+      // decoration at the end is asked first.
+      expect(
+          lerpAt(kRedBox, const LooseBox(8), 0.25), const LooseBox(2, kRedBox));
       // This one can't, so it is like every other box.
       expect(lerpAt(few, kRedBox, 0.25),
           BoxDecoration(color: Color.lerp(kBlue, kRed, 0.25)));

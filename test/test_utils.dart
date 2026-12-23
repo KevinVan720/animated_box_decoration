@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:leak_tracker/leak_tracker.dart';
 
 /// A 2x2 opaque red PNG.
 final Uint8List kRedPng = Uint8List.fromList(<int>[
@@ -55,8 +56,12 @@ Future<void> precacheTestImage(
 
 /// Precaches the images used by the test decorations.
 Future<void> precacheTestImages(WidgetTester tester) async {
+  // The image cache keeps them on purpose, so they are no leaks.
+  final PhaseSettings phase = LeakTracking.phase;
+  LeakTracking.phase = const PhaseSettings.ignored();
   await precacheTestImage(tester, kRedImage);
   await precacheTestImage(tester, kBlueImage);
+  LeakTracking.phase = phase;
 }
 
 /// The pixels of a rendered widget, as unpremultiplied RGBA bytes.
@@ -132,6 +137,24 @@ class DottedBox extends BoxDecoration {
 
   @override
   int get hashCode => Object.hash(super.hashCode, dots);
+}
+
+/// A [BoxDecoration] that can interpolate from any other box.
+class LooseBox extends BoxDecoration {
+  const LooseBox(this.amount, [this.from]);
+
+  final double amount;
+  final Decoration? from;
+
+  @override
+  LooseBox lerpFrom(Decoration? a, double t) => LooseBox(amount * t, a);
+
+  @override
+  bool operator ==(Object other) =>
+      other is LooseBox && other.amount == amount && other.from == from;
+
+  @override
+  int get hashCode => Object.hash(amount, from);
 }
 
 const Size kRenderSize = Size(40, 40);
