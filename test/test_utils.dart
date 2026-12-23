@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:leak_tracker/leak_tracker.dart';
 
 /// A 2x2 opaque red PNG.
 final Uint8List kRedPng = Uint8List.fromList(<int>[
@@ -55,8 +56,12 @@ Future<void> precacheTestImage(
 
 /// Precaches the images used by the test decorations.
 Future<void> precacheTestImages(WidgetTester tester) async {
+  // The image cache keeps them on purpose, so they are no leaks.
+  final PhaseSettings phase = LeakTracking.phase;
+  LeakTracking.phase = const PhaseSettings.ignored();
   await precacheTestImage(tester, kRedImage);
   await precacheTestImage(tester, kBlueImage);
+  LeakTracking.phase = phase;
 }
 
 /// The pixels of a rendered widget, as unpremultiplied RGBA bytes.
