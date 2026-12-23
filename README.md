@@ -1,48 +1,87 @@
-<!-- 
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# animated_box_decoration
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/guides/libraries/writing-package-pages). 
+An animated container that goes smoothly from any background to any other:
+colors, gradients and images.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-library-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/developing-packages). 
--->
+<img src="https://raw.githubusercontent.com/KevinVan720/animated_box_decoration/main/screenshots/frames.webp" width="760" alt="Five moments of three animations. The box of AnimatedContainer becomes see-through on the way, the one of SmoothAnimatedContainer does not.">
 
-Lets you smoothly animate between two BoxDecoration. Specifically, lets you animate
-between any color, gradient or image background. 
-
-## Features
-
-Currently the default implementation
-in Flutter does not support animating background (BoxDecoration) between color and gradient, two gradient with different type,
-and anything involving a image.
+`SmoothAnimatedContainer` works like Flutter's `AnimatedContainer`. The
+difference is what happens on the way: in an `AnimatedContainer`, an opaque box
+becomes see-through when its background changes from a color to a gradient or an
+image. Here it stays opaque.
 
 ## Usage
 
-If you want to get a intermediate Decoration at progress t between the initial and final Decoration, use:
-```dart
-final Decoration intermediate =
-    SmoothDecorationTween(begin: begin, end: end).transform(t);
-```
+Use `SmoothAnimatedContainer` in place of `AnimatedContainer`. It has the same
+parameters:
 
-You can also just use the SmoothAnimatedContainer widget just as you use the AnimatedContainer widget:
 ```dart
+import 'package:animated_box_decoration/animated_box_decoration.dart';
+
 SmoothAnimatedContainer(
-  duration: const Duration(seconds: 1),
-  width: 200,
-  height: 200,
-  decoration: toggled ? decoration1 : decoration2,
+  duration: const Duration(milliseconds: 300),
+  padding: const EdgeInsets.all(24),
+  decoration: isSelected
+      ? const BoxDecoration(
+          gradient: LinearGradient(colors: [Colors.indigo, Colors.purple]),
+        )
+      : const BoxDecoration(color: Colors.white),
+  child: const Text('Pro'),
 )
 ```
 
-The package only depends on `package:flutter/widgets.dart`, so it works in apps
-that use Material, Cupertino or neither.
+You can change the decoration again while it is still animating. The container
+continues from what it is showing at that moment.
 
-## Additional information
+### With an animation of your own
 
-This package primarily modifies the tweening between two BoxDecoration and focuses on making the animation of the background smooth.
-The animation of the shape is not implemented. But you can look at the [morphable_shape](https://pub.dev/packages/morphable_shape)
-package if you want that functionality. 
+`SmoothDecorationTween` gives you every step between two decorations. Use it
+where Flutter takes a `DecorationTween`:
+
+```dart
+DecoratedBoxTransition(
+  decoration: SmoothDecorationTween(
+    begin: const BoxDecoration(color: Colors.white),
+    end: const BoxDecoration(
+      image: DecorationImage(image: AssetImage('images/night.jpg')),
+    ),
+  ).animate(controller),
+  child: child,
+)
+```
+
+## What happens on the way
+
+| Between | `AnimatedContainer` | `SmoothAnimatedContainer` |
+| --- | --- | --- |
+| A color and a gradient | 75% see-through half way | The color turns into the gradient |
+| Two kinds of gradients | Gone half way | Cross-fades |
+| An image and a color or gradient | 25% see-through half way | Cross-fades |
+| Two images | Cross-fades | Cross-fades |
+| Two rotations of a gradient | Jumps half way | Rotates |
+| Color stops in other places | Hard edges are blurry on the way | The stops move |
+| Two tile modes of a gradient | Jumps half way | Cross-fades |
+| Two blend modes | Lost on the way | Cross-fades |
+| A circle and a rounded rectangle | Fails an assertion | Switches half way |
+
+Everything else is the same: colors, borders, corners, the size, the padding and
+so on. Shadows also fade when they appear or disappear, and a blend mode that
+stays the same is kept on the way.
+
+## Good to know
+
+- **Shapes:** `BoxDecoration.shape` switches half way. To morph from one shape
+  into another, look at [morphable_shape](https://pub.dev/packages/morphable_shape).
+- **Other decorations:** all of this is about `BoxDecoration`. A
+  `ShapeDecoration` is animated like in an `AnimatedContainer`.
+- **Images that are still loading** are invisible, so load them before you
+  animate to them, with
+  [precacheImage](https://api.flutter.dev/flutter/widgets/precacheImage.html).
+- **Speed:** a box needs a layer of its own while it cross-fades, and two more if
+  it has a border. A few boxes at a time are no problem, but avoid animating every
+  cell of a large grid at once.
+- **Design systems:** the package only needs `package:flutter/widgets.dart`, so
+  it works with Material, Cupertino or neither.
+
+The [example](https://github.com/KevinVan720/animated_box_decoration/tree/main/example)
+shows both containers side by side, in slow motion if you like.
