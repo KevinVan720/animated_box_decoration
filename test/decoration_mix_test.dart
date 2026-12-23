@@ -488,6 +488,11 @@ void main() {
       ('a color and an image', kBlueBox, kRedImageBox),
       ('a gradient and a small image', kSweepBox, kSmallImageBox),
       (
+        'two gradients behind small images',
+        kSweepBox.copyWith(image: kSmallImageBox.image),
+        kLinearBox.copyWith(image: kSmallImageBox.image),
+      ),
+      (
         'a gradient and an image that hangs out of the box',
         kSweepBox,
         BoxDecoration(
@@ -602,6 +607,21 @@ void main() {
           );
         });
       }
+
+      testWidgets('and an image', (WidgetTester tester) async {
+        await precacheTestImages(tester);
+        for (final BlendMode mode in <BlendMode>[
+          BlendMode.multiply,
+          BlendMode.screen,
+          BlendMode.modulate,
+        ]) {
+          await expectEven(
+              tester,
+              BoxDecoration(
+                  color: const Color(0xFF403060), backgroundBlendMode: mode),
+              kRedImageBox);
+        }
+      });
 
       testWidgets('and a border', (WidgetTester tester) async {
         for (final BoxDecoration frame in <BoxDecoration>[

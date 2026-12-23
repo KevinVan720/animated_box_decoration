@@ -134,6 +134,24 @@ class DottedBox extends BoxDecoration {
   int get hashCode => Object.hash(super.hashCode, dots);
 }
 
+/// A [BoxDecoration] that can interpolate from any other box.
+class LooseBox extends BoxDecoration {
+  const LooseBox(this.amount, [this.from]);
+
+  final double amount;
+  final Decoration? from;
+
+  @override
+  LooseBox lerpFrom(Decoration? a, double t) => LooseBox(amount * t, a);
+
+  @override
+  bool operator ==(Object other) =>
+      other is LooseBox && other.amount == amount && other.from == from;
+
+  @override
+  int get hashCode => Object.hash(amount, from);
+}
+
 const Size kRenderSize = Size(40, 40);
 
 /// Paints [decoration] (on top of an opaque white background, with a margin
