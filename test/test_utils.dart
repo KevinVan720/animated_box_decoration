@@ -89,6 +89,19 @@ class Pixels {
     return result;
   }
 
+  /// The average of this and [other], with [t] of the latter.
+  Pixels lerpTo(Pixels other, double t) {
+    assert(other.width == width && other.height == height);
+    return Pixels(
+      width,
+      height,
+      Uint8List.fromList(<int>[
+        for (int i = 0; i < bytes.length; i++)
+          (bytes[i] * (1 - t) + other.bytes[i] * t).round(),
+      ]),
+    );
+  }
+
   /// The largest per-channel difference between this and [other].
   int maxDifference(Pixels other) {
     assert(other.width == width && other.height == height);
@@ -99,6 +112,26 @@ class Pixels {
     }
     return result;
   }
+}
+
+/// A [BoxDecoration] of an app's own that can interpolate itself.
+class DottedBox extends BoxDecoration {
+  const DottedBox(this.dots, {super.color});
+
+  final double dots;
+
+  @override
+  BoxDecoration? lerpFrom(Decoration? a, double t) => a is DottedBox
+      ? DottedBox(ui.lerpDouble(a.dots, dots, t)!,
+          color: Color.lerp(a.color, color, t))
+      : super.lerpFrom(a, t);
+
+  @override
+  bool operator ==(Object other) =>
+      other is DottedBox && super == other && other.dots == dots;
+
+  @override
+  int get hashCode => Object.hash(super.hashCode, dots);
 }
 
 const Size kRenderSize = Size(40, 40);

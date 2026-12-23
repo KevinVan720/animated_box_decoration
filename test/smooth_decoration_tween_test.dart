@@ -1,8 +1,7 @@
 import 'dart:ui' as ui;
-import 'dart:ui' show lerpDouble;
 
 import 'package:animated_box_decoration/animated_box_decoration.dart';
-import 'package:animated_box_decoration/src/box_decoration_mix.dart';
+import 'package:animated_box_decoration/src/decoration_mix.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +80,39 @@ class TestGradient extends Gradient {
   int get hashCode => Object.hashAll(colors);
 }
 
+/// A [Gradient] of an app's own that can interpolate itself.
+class GlowGradient extends TestGradient {
+  const GlowGradient(this.strength, {required super.colors});
+
+  final double strength;
+
+  @override
+  Gradient? lerpFrom(Gradient? a, double t) => a is GlowGradient
+      ? GlowGradient(ui.lerpDouble(a.strength, strength, t)!, colors: colors)
+      : super.lerpFrom(a, t);
+
+  @override
+  Gradient? lerpTo(Gradient? b, double t) => b is LinearGradient
+      ? GlowGradient(strength * (1 - t), colors: colors)
+      : super.lerpTo(b, t);
+
+  @override
+  bool operator ==(Object other) =>
+      other is GlowGradient && super == other && other.strength == strength;
+
+  @override
+  int get hashCode => Object.hash(super.hashCode, strength);
+}
+
+/// A transform that can't be interpolated.
+class TestTransform extends GradientTransform {
+  const TestTransform();
+
+  @override
+  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) =>
+      Matrix4.diagonal3Values(2, 1, 1);
+}
+
 final DecorationImage kRedDecorationImage =
     DecorationImage(image: kRedImage, fit: BoxFit.fill);
 final DecorationImage kBlueDecorationImage =
@@ -124,6 +156,26 @@ const BoxDecoration kCircleBox = BoxDecoration(
 
 Decoration lerpAt(Decoration? begin, Decoration? end, double t) =>
     SmoothDecorationTween(begin: begin, end: end).lerp(t);
+
+/// How much is visible of each decoration in [mix].
+Map<Decoration, double> sharesOf(Decoration mix) => <Decoration, double>{
+      for (final (Decoration part, double share)
+          in (mix as DecorationMix).parts)
+        part: share,
+    };
+
+/// What [shadows] look like while they appear or disappear.
+List<BoxShadow> fadedShadows(List<BoxShadow> shadows, double visible) =>
+    <BoxShadow>[
+      for (final BoxShadow shadow in shadows)
+        BoxShadow(
+          color: shadow.color.withValues(alpha: shadow.color.a * visible),
+          offset: shadow.offset * visible,
+          blurRadius: shadow.blurRadius * visible,
+          spreadRadius: shadow.spreadRadius * visible,
+          blurStyle: shadow.blurStyle,
+        ),
+    ];
 
 void main() {
   group('SmoothDecorationTween', () {
@@ -207,19 +259,61 @@ void main() {
         }
       });
 
-      test('no color to gradient starts from transparent white', () {
-        final BoxDecoration result = lerpAt(const BoxDecoration(),
-            const BoxDecoration(gradient: kSweep), 0.5) as BoxDecoration;
-        final SweepGradient gradient = result.gradient! as SweepGradient;
-        expect(gradient.center, kSweep.center);
-        expect(gradient.startAngle, kSweep.startAngle);
-        expect(gradient.endAngle, kSweep.endAngle);
-        for (int i = 0; i < kSweep.colors.length; i++) {
-          expect(
-            gradient.colors[i],
-            matchesColor(
-                Color.lerp(const Color(0x00FFFFFF), kSweep.colors[i], 0.5)!),
-          );
+      test('a gradient appears and disappears in its own colors', () {
+        for (final Gradient gradient in <Gradient>[kLinear3, kRadial, kSweep]) {
+          final BoxDecoration box = BoxDecoration(gradient: gradient);
+          expect(lerpAt(const BoxDecoration(), box, 0.25),
+              BoxDecoration(gradient: gradient.scale(0.25)));
+          expect(lerpAt(box, const BoxDecoration(), 0.25),
+              BoxDecoration(gradient: gradient.scale(0.75)));
+        }
+      });
+
+      test('a rotated gradient appears and disappears without turning', () {
+        for (final Gradient Function(GradientTransform) gradient
+            in <Gradient Function(GradientTransform)>[
+          (GradientTransform transform) =>
+              LinearGradient(colors: kLinear3.colors, transform: transform),
+          (GradientTransform transform) =>
+              RadialGradient(colors: kRadial.colors, transform: transform),
+          (GradientTransform transform) =>
+              SweepGradient(colors: kSweep.colors, transform: transform),
+        ]) {
+          for (final GradientTransform transform in <GradientTransform>[
+            const GradientRotation(1),
+            const TestTransform(),
+          ]) {
+            final BoxDecoration box =
+                BoxDecoration(gradient: gradient(transform));
+            for (final (Decoration a, Decoration b)
+                in <(Decoration, Decoration)>[
+              (const BoxDecoration(), box),
+              (box, const BoxDecoration()),
+              // The opacity of the color applies to the gradient.
+              (box.copyWith(color: kTranslucentGreen), box),
+            ]) {
+              expect((lerpAt(a, b, 0.25) as BoxDecoration).gradient!.transform,
+                  transform);
+            }
+          }
+        }
+      });
+
+      test('a gradient that does not fill the box is cross-faded', () {
+        // The color would disappear from the rest of the box right away.
+        for (final Gradient gradient in <Gradient>[
+          const LinearGradient(
+              colors: <Color>[kBlue, kRed],
+              begin: Alignment.center,
+              tileMode: TileMode.decal),
+          const RadialGradient(
+              colors: <Color>[kBlue, kRed], focal: Alignment.topLeft),
+        ]) {
+          final BoxDecoration box = BoxDecoration(gradient: gradient);
+          expect(sharesOf(lerpAt(kRedBox, box, 0.25)),
+              <Decoration, double>{kRedBox: 0.75, box: 0.25});
+          expect(sharesOf(lerpAt(box, kRedBox, 0.25)),
+              <Decoration, double>{box: 0.75, kRedBox: 0.25});
         }
       });
 
@@ -234,6 +328,86 @@ void main() {
               matchesColor(Color.lerp(kBlue, kRadial.colors[i], 0.5)!));
         }
       });
+    });
+
+    group('gradient transform', () {
+      BoxDecoration rotated(Gradient Function(GradientTransform?) gradient,
+              double? radians) =>
+          BoxDecoration(
+              gradient:
+                  gradient(radians == null ? null : GradientRotation(radians)));
+      const List<Color> colors = <Color>[kBlue, kRed];
+      final Map<String, Gradient Function(GradientTransform?)> gradients =
+          <String, Gradient Function(GradientTransform?)>{
+        'linear': (GradientTransform? transform) =>
+            LinearGradient(colors: colors, transform: transform),
+        'radial': (GradientTransform? transform) =>
+            RadialGradient(colors: colors, transform: transform),
+        'sweep': (GradientTransform? transform) =>
+            SweepGradient(colors: colors, transform: transform),
+      };
+      gradients.forEach(
+          (String name, Gradient Function(GradientTransform?) gradient) {
+        test('$name gradients rotate', () {
+          for (final (double? from, double? to, double expected)
+              in <(double?, double?, double)>[
+            (1, 3, 1.5),
+            (null, 2, 0.5),
+            (2, null, 1.5),
+          ]) {
+            final BoxDecoration result =
+                lerpAt(rotated(gradient, from), rotated(gradient, to), 0.25)
+                    as BoxDecoration;
+            expect(result.gradient.runtimeType, gradient(null).runtimeType);
+            expect(result.gradient!.colors, colors);
+            expect(result.gradient!.transform, GradientRotation(expected));
+          }
+        });
+      });
+
+      test('is kept if there is a color on the other side', () {
+        final BoxDecoration result =
+            lerpAt(kBlueBox, rotated(gradients['sweep']!, 1), 0.25)
+                as BoxDecoration;
+        expect(result.gradient!.transform, const GradientRotation(1));
+      });
+
+      test('is cross-faded if it is not a rotation', () {
+        const BoxDecoration a = BoxDecoration(
+          gradient: LinearGradient(colors: colors, transform: TestTransform()),
+        );
+        const BoxDecoration b = BoxDecoration(
+          gradient:
+              LinearGradient(colors: colors, transform: GradientRotation(1)),
+        );
+        expect(sharesOf(lerpAt(a, b, 0.25)),
+            <Decoration, double>{a: 0.75, b: 0.25});
+        // But not if both have the same.
+        const BoxDecoration c = BoxDecoration(
+          gradient: LinearGradient(
+              colors: <Color>[kRed, kBlue], transform: TestTransform()),
+        );
+        expect(lerpAt(a, c, 0.25), isA<BoxDecoration>());
+      });
+    });
+
+    test('different tile modes are cross-faded', () {
+      for (final Gradient Function(TileMode) gradient
+          in <Gradient Function(TileMode)>[
+        (TileMode mode) =>
+            LinearGradient(colors: const <Color>[kBlue, kRed], tileMode: mode),
+        (TileMode mode) =>
+            RadialGradient(colors: const <Color>[kBlue, kRed], tileMode: mode),
+        (TileMode mode) =>
+            SweepGradient(colors: const <Color>[kBlue, kRed], tileMode: mode),
+      ]) {
+        final BoxDecoration a =
+            BoxDecoration(gradient: gradient(TileMode.clamp));
+        final BoxDecoration b =
+            BoxDecoration(gradient: gradient(TileMode.mirror));
+        expect(sharesOf(lerpAt(a, b, 0.25)),
+            <Decoration, double>{a: 0.75, b: 0.25});
+      }
     });
 
     group('gradient to gradient of the same type', () {
@@ -256,6 +430,86 @@ void main() {
       });
     });
 
+    group('color stops', () {
+      BoxDecoration stripes(List<double>? stops,
+              {List<Color> colors = const <Color>[kRed, kRed, kBlue, kBlue]}) =>
+          BoxDecoration(gradient: LinearGradient(colors: colors, stops: stops));
+
+      test('keep hard edges while a color turns into the gradient', () {
+        final BoxDecoration box = stripes(<double>[0, 0.5, 0.5, 1]);
+        for (final Decoration result in <Decoration>[
+          lerpAt(kTranslucentBox, box, 0.25),
+          lerpAt(box, kTranslucentBox, 0.75),
+        ]) {
+          final Gradient gradient = (result as BoxDecoration).gradient!;
+          expect(gradient.stops, <double>[0, 0.5, 0.5, 1]);
+          expect(gradient.colors, <Matcher>[
+            for (final Color color in box.gradient!.colors)
+              matchesColor(Color.lerp(kTranslucentGreen, color, 0.25)!),
+          ]);
+        }
+      });
+
+      test('move to their new place', () {
+        // For example a progress bar.
+        final BoxDecoration result = lerpAt(stripes(<double>[0, 0.2, 0.2, 1]),
+            stripes(<double>[0, 0.6, 0.6, 1]), 0.25) as BoxDecoration;
+        expect(result.gradient!.stops, <Matcher>[
+          for (final double stop in <double>[0, 0.3, 0.3, 1])
+            moreOrLessEquals(stop),
+        ]);
+        expect(result.gradient!.colors, <Color>[kRed, kRed, kBlue, kBlue]);
+
+        // Without any, the colors are evenly spaced.
+        final BoxDecoration even =
+            lerpAt(stripes(null), stripes(<double>[0, 0, 0, 1]), 0.5)
+                as BoxDecoration;
+        expect(even.gradient!.stops, <Matcher>[
+          for (final double stop in <double>[0, 1 / 6, 1 / 3, 1])
+            moreOrLessEquals(stop),
+        ]);
+      });
+
+      test('stay in order if t is not between 0 and 1', () {
+        for (final double t in <double>[-1, 2]) {
+          final BoxDecoration result = lerpAt(stripes(<double>[0, 0.2, 0.4, 1]),
+              stripes(<double>[0.2, 0.3, 0.31, 0.9]), t) as BoxDecoration;
+          expect(result.gradient!.stops,
+              t < 0 ? <double>[0, 0.2, 0.4, 1] : <double>[0.2, 0.3, 0.31, 0.9]);
+        }
+      });
+
+      test('are cross-faded with hard edges and other colors', () {
+        final BoxDecoration box = stripes(<double>[0, 0.5, 0.5, 1]);
+        expect(sharesOf(lerpAt(box, kLinearBox, 0.25)),
+            <Decoration, double>{box: 0.75, kLinearBox: 0.25});
+        expect(sharesOf(lerpAt(kLinearBox, box, 0.25)),
+            <Decoration, double>{kLinearBox: 0.75, box: 0.25});
+      });
+    });
+
+    test('different color spaces are cross-faded', () {
+      const Color p3 = Color.from(
+          alpha: 1,
+          red: 1,
+          green: 0,
+          blue: 0,
+          colorSpace: ui.ColorSpace.displayP3);
+      const BoxDecoration p3Box = BoxDecoration(color: p3);
+      const BoxDecoration p3GradientBox =
+          BoxDecoration(gradient: LinearGradient(colors: <Color>[p3, p3]));
+      for (final (Decoration a, Decoration b) in <(Decoration, Decoration)>[
+        (kBlueBox, p3Box),
+        (kBlueBox, p3GradientBox),
+        (kLinearBox, p3Box),
+        (kLinearBox, p3GradientBox),
+      ]) {
+        expect(sharesOf(lerpAt(a, b, 0.25)),
+            <Decoration, double>{a: 0.75, b: 0.25});
+      }
+      expect(lerpAt(p3Box, p3GradientBox, 0.25), isA<BoxDecoration>());
+    });
+
     group('gradient to gradient of a different type', () {
       for (final (String name, BoxDecoration a, BoxDecoration b)
           in <(String, BoxDecoration, BoxDecoration)>[
@@ -264,106 +518,44 @@ void main() {
         ('radial to linear', kRadial3Box, kLinear4Box),
       ]) {
         test('$name cross-fades the two gradients', () {
-          final Decoration result = lerpAt(a, b, 0.25);
-          expect(result, isA<BoxDecorationMix>());
-          result as BoxDecorationMix;
-          expect(result.gradient1, a.gradient!.scale(0.75));
-          expect(result.gradient2, b.gradient!.scale(0.25));
-          expect(result.image1, isNull);
-          expect(result.image2, isNull);
-          expect(result.color, isNull);
+          expect(sharesOf(lerpAt(a, b, 0.25)),
+              <Decoration, double>{a: 0.75, b: 0.25});
         });
       }
     });
 
     group('images', () {
-      test('color to image fades the image in', () {
-        final BoxDecorationMix result =
-            lerpAt(kBlueBox, kRedImageBox, 0.25) as BoxDecorationMix;
-        expect(result.color, Color.lerp(kBlue, null, 0.25));
-        expect(result.image1, isNull);
-        final DecorationImage image = result.image2!;
-        expect(image.image, kRedImage);
-        expect(image.fit, BoxFit.fill);
-        expect(image.opacity, 0.25);
-      });
+      for (final (String name, BoxDecoration a, BoxDecoration b)
+          in <(String, BoxDecoration, BoxDecoration)>[
+        ('color to image', kBlueBox, kRedImageBox),
+        ('image to color', kBlueImageBox, kRedBox),
+        ('image to image', kBlueImageBox, kRedImageBox),
+        ('gradient to image', kLinearBox, kRedImageBox),
+      ]) {
+        test('$name cross-fades the two', () {
+          expect(sharesOf(lerpAt(a, b, 0.25)),
+              <Decoration, double>{a: 0.75, b: 0.25});
+        });
+      }
 
-      test('image to color fades the image out', () {
-        final BoxDecorationMix result =
-            lerpAt(kBlueImageBox, kRedBox, 0.25) as BoxDecorationMix;
-        expect(result.color, Color.lerp(kTranslucentGreen, kRed, 0.25));
-        expect(result.image2, isNull);
-        final DecorationImage image = result.image1!;
-        expect(image.image, kBlueImage);
-        expect(image.opacity, lerpDouble(0.6, 0, 0.25));
-      });
-
-      test('image to image fades the first image out and the second one in',
-          () {
-        final BoxDecorationMix result =
-            lerpAt(kBlueImageBox, kRedImageBox, 0.4) as BoxDecorationMix;
-        expect(result.image1!.image, kBlueImage);
-        // (Before 0.0.8, the first image kept its opacity and the second one
-        // was painted on top of it. BoxDecorationMix now adds the two images
-        // instead, which looks the same for opaque images, but also works for
-        // images that are translucent or do not cover the box.)
-        expect(result.image1!.opacity, closeTo(lerpDouble(0.6, 0, 0.4)!, 1e-9));
-        expect(result.image2!.image, kRedImage);
-        expect(result.image2!.opacity, closeTo(0.4, 1e-9));
-      });
-
-      test('copies every DecorationImage property', () {
-        void onError(Object error, StackTrace? stackTrace) {}
-        DecorationImage withImage(ImageProvider image) => DecorationImage(
-              image: image,
-              onError: onError,
-              colorFilter:
-                  const ColorFilter.mode(Color(0xFF00FF00), BlendMode.multiply),
-              fit: BoxFit.cover,
-              alignment: Alignment.topRight,
-              centerSlice: const Rect.fromLTRB(1, 1, 1, 1),
-              repeat: ImageRepeat.repeatX,
-              matchTextDirection: true,
-              scale: 2.0,
-              opacity: 0.8,
-              filterQuality: FilterQuality.high,
-              invertColors: true,
-              isAntiAlias: true,
-            );
-        final DecorationImage source = withImage(kRedImage);
-        final BoxDecorationMix result = lerpAt(
-          BoxDecoration(image: source),
-          BoxDecoration(image: withImage(kBlueImage)),
+      test('stay as they are if both sides have the same', () {
+        final BoxDecoration result = lerpAt(
+          kRedImageBox.copyWith(color: kBlue),
+          kRedImageBox.copyWith(
+              color: kRed, borderRadius: BorderRadius.circular(8)),
           0.5,
-        ) as BoxDecorationMix;
-        for (final DecorationImage image in <DecorationImage>[
-          result.image1!,
-          result.image2!,
-        ]) {
-          expect(image.onError, onError);
-          expect(image.colorFilter, source.colorFilter);
-          expect(image.fit, source.fit);
-          expect(image.alignment, source.alignment);
-          expect(image.centerSlice, source.centerSlice);
-          expect(image.repeat, source.repeat);
-          expect(image.matchTextDirection, source.matchTextDirection);
-          expect(image.scale, source.scale);
-          expect(image.filterQuality, source.filterQuality);
-          expect(image.invertColors, source.invertColors);
-          expect(image.isAntiAlias, source.isAntiAlias);
-        }
-        expect(result.image1!.image, kRedImage);
-        expect(result.image1!.opacity, closeTo(0.4, 1e-9));
-        expect(result.image2!.image, kBlueImage);
-        expect(result.image2!.opacity, closeTo(0.4, 1e-9));
-      });
+        ) as BoxDecoration;
+        expect(result.image, same(kRedDecorationImage));
+        expect(result.color, Color.lerp(kBlue, kRed, 0.5));
+        expect(result.borderRadius, BorderRadius.circular(4));
 
-      test('gradient to image fades the gradient out', () {
-        final BoxDecorationMix result =
-            lerpAt(kLinearBox, kRedImageBox, 0.5) as BoxDecorationMix;
-        expect(result.gradient1, kLinear3.scale(0.5));
-        expect(result.gradient2, isNull);
-        expect(result.image2!.opacity, 0.5);
+        final BoxDecoration withGradient = lerpAt(
+          kRedImageBox.copyWith(color: kBlue),
+          kRedImageBox.copyWith(gradient: kLinear3),
+          0.5,
+        ) as BoxDecoration;
+        expect(withGradient.image, same(kRedDecorationImage));
+        expect(withGradient.gradient, isA<LinearGradient>());
       });
     });
 
@@ -374,8 +566,7 @@ void main() {
         expect(result.border, BoxBorder.lerp(null, kBorderedBox.border, 0.5));
         expect(result.borderRadius,
             BorderRadius.lerp(null, BorderRadius.circular(8), 0.5));
-        expect(result.boxShadow,
-            BoxShadow.lerpList(null, kBorderedBox.boxShadow, 0.5));
+        expect(result.boxShadow, fadedShadows(kBorderedBox.boxShadow!, 0.5));
       });
 
       test('are interpolated with gradients', () {
@@ -389,23 +580,25 @@ void main() {
             result.borderRadius,
             BorderRadius.lerp(
                 BorderRadius.circular(8), BorderRadius.circular(12), 0.5));
-        expect(result.boxShadow, hasLength(2));
-        expect(
-          result.boxShadow,
-          BoxShadow.lerpList(
-              kBorderedBox.boxShadow, kShadowedLinearBox.boxShadow, 0.5),
-        );
+        // The first shadow is interpolated. The second one has no counterpart,
+        // so it appears.
+        expect(result.boxShadow, <BoxShadow>[
+          BoxShadow.lerp(kBorderedBox.boxShadow!.first,
+              kShadowedLinearBox.boxShadow!.first, 0.5)!,
+          ...fadedShadows(kShadowedLinearBox.boxShadow!.sublist(1), 0.5),
+        ]);
       });
 
       test('are interpolated with images', () {
-        final BoxDecorationMix result =
-            lerpAt(kShadowedLinearBox, kRedImageBox, 0.25) as BoxDecorationMix;
+        final BoxDecoration result =
+            (lerpAt(kShadowedLinearBox, kRedImageBox, 0.25) as DecorationMix)
+                .frame!;
         expect(result.border,
             BoxBorder.lerp(kShadowedLinearBox.border, null, 0.25));
         expect(result.borderRadius,
             BorderRadius.lerp(BorderRadius.circular(12), null, 0.25));
         expect(result.boxShadow,
-            BoxShadow.lerpList(kShadowedLinearBox.boxShadow, null, 0.25));
+            fadedShadows(kShadowedLinearBox.boxShadow!, 0.75));
       });
     });
 
@@ -416,10 +609,14 @@ void main() {
         expect((lerpAt(kCircleBox, kRedBox, 0.6) as BoxDecoration).shape,
             BoxShape.rectangle);
         expect(
-            (lerpAt(kCircleBox, kRedImageBox, 0.4) as BoxDecorationMix).shape,
+            (lerpAt(kCircleBox, kRedImageBox, 0.4) as DecorationMix)
+                .frame!
+                .shape,
             BoxShape.circle);
         expect(
-            (lerpAt(kCircleBox, kRedImageBox, 0.6) as BoxDecorationMix).shape,
+            (lerpAt(kCircleBox, kRedImageBox, 0.6) as DecorationMix)
+                .frame!
+                .shape,
             BoxShape.rectangle);
       });
 
@@ -435,21 +632,13 @@ void main() {
               lerpAt(target, kCircleBox, t),
             ]) {
               expect(result.debugAssertIsValid(), isTrue);
-              final BorderRadiusGeometry? radius = switch (result) {
-                BoxDecoration() => result.borderRadius,
-                BoxDecorationMix() => result.borderRadius,
+              final BoxDecoration frame = switch (result) {
+                BoxDecoration() => result,
+                DecorationMix() => result.frame!,
                 _ => throw StateError('unexpected $result'),
               };
-              final BoxShape shape = switch (result) {
-                BoxDecoration() => result.shape,
-                BoxDecorationMix() => result.shape,
-                _ => throw StateError('unexpected $result'),
-              };
-              if (shape == BoxShape.circle) {
-                expect(radius, isNull);
-              } else {
-                expect(radius, isNotNull);
-              }
+              expect(frame.borderRadius,
+                  frame.shape == BoxShape.circle ? isNull : isNotNull);
             }
           }
         }
@@ -468,22 +657,28 @@ void main() {
         expect(result.backgroundBlendMode, BlendMode.multiply);
       });
 
-      test('switches half way otherwise', () {
-        expect(
-          (lerpAt(multiplyBlue, kLinearBox, 0.4) as BoxDecoration)
-              .backgroundBlendMode,
-          BlendMode.multiply,
-        );
-        expect(
-          (lerpAt(multiplyBlue, kLinearBox, 0.6) as BoxDecoration)
-              .backgroundBlendMode,
-          isNull,
-        );
-        expect(
-          (lerpAt(kRedImageBox, multiplyRed, 0.6) as BoxDecorationMix)
-              .backgroundBlendMode,
-          BlendMode.multiply,
-        );
+      test('is cross-faded otherwise', () {
+        for (final (Decoration a, Decoration b) in <(Decoration, Decoration)>[
+          (multiplyBlue, kLinearBox),
+          (kRedImageBox, multiplyRed),
+          (const BoxDecoration(), multiplyRed),
+        ]) {
+          expect(sharesOf(lerpAt(a, b, 0.25)),
+              <Decoration, double>{a: 0.75, b: 0.25});
+        }
+      });
+
+      test('is not cross-faded if it makes no difference', () {
+        const BoxDecoration explicit =
+            BoxDecoration(color: kRed, backgroundBlendMode: BlendMode.srcOver);
+        for (final (Decoration a, Decoration b) in <(Decoration, Decoration)>[
+          (kBlueBox, explicit),
+          (explicit, kBlueBox),
+          (explicit, const BoxDecoration()),
+          (const BoxDecoration(), explicit),
+        ]) {
+          expect(lerpAt(a, b, 0.25), isA<BoxDecoration>());
+        }
       });
     });
 
@@ -495,18 +690,46 @@ void main() {
         (kBlueBox, custom),
         (custom, kRedBox),
         (custom, kLinearBox),
-        (const BoxDecoration(), custom),
+        (kLinearBox, custom),
       ]) {
-        final Decoration result = lerpAt(a, b, 0.5);
         // The custom gradient must not just disappear half way.
-        final Gradient? g1 = result is BoxDecorationMix
-            ? result.gradient1
-            : (result as BoxDecoration).gradient;
-        final Gradient? g2 =
-            result is BoxDecorationMix ? result.gradient2 : null;
-        expect(<Gradient?>[g1, g2].whereType<TestGradient>(), isNotEmpty,
-            reason: '$a -> $b');
+        expect(
+            sharesOf(lerpAt(a, b, 0.5)), <Decoration, double>{a: 0.5, b: 0.5});
       }
+      // From and to nothing, they are scaled.
+      for (final Decoration result in <Decoration>[
+        lerpAt(const BoxDecoration(), custom, 0.25),
+        lerpAt(custom, const BoxDecoration(), 0.75),
+      ]) {
+        expect(result, BoxDecoration(gradient: custom.gradient!.scale(0.25)));
+      }
+    });
+
+    test('custom gradient types can interpolate themselves', () {
+      const BoxDecoration weak = BoxDecoration(
+        gradient: GlowGradient(0, colors: <Color>[kBlue, kRed]),
+      );
+      const BoxDecoration strong = BoxDecoration(
+        gradient: GlowGradient(8, colors: <Color>[kBlue, kRed]),
+      );
+      double strengthAt(Decoration a, Decoration b, double t) =>
+          ((lerpAt(a, b, t) as BoxDecoration).gradient! as GlowGradient)
+              .strength;
+      expect(strengthAt(weak, strong, 0.25), 2);
+      expect(strengthAt(strong, kLinearBox, 0.25), 6);
+      expect(sharesOf(lerpAt(strong, kSweepBox, 0.25)),
+          <Decoration, double>{strong: 0.75, kSweepBox: 0.25});
+    });
+
+    test('subclasses of BoxDecoration can interpolate themselves', () {
+      const DottedBox few = DottedBox(0, color: kBlue);
+      const DottedBox many = DottedBox(8, color: kRed);
+      expect(lerpAt(few, many, 0.25),
+          DottedBox(2, color: Color.lerp(kBlue, kRed, 0.25)));
+      // This one can't, so it is like every other box.
+      expect(lerpAt(few, kRedBox, 0.25),
+          BoxDecoration(color: Color.lerp(kBlue, kRed, 0.25)));
+      expect(sharesOf(lerpAt(kSweepBox, kRedImageBox, 0.25)), hasLength(2));
     });
 
     group('null and non-box decorations', () {
@@ -520,6 +743,19 @@ void main() {
 
       test('both null gives an empty BoxDecoration', () {
         expect(lerpAt(null, null, 0.5), const BoxDecoration());
+      });
+
+      test('null is fine at both ends of an animation', () {
+        final SmoothDecorationTween appearing =
+            SmoothDecorationTween(end: kRedBox);
+        expect(appearing.transform(0), kRedBox.scale(0));
+        expect(appearing.transform(1), same(kRedBox));
+        final SmoothDecorationTween disappearing =
+            SmoothDecorationTween(begin: kRedBox);
+        expect(disappearing.transform(0), same(kRedBox));
+        expect(disappearing.transform(1), kRedBox.scale(0));
+        expect(SmoothDecorationTween().transform(0), const BoxDecoration());
+        expect(SmoothDecorationTween().transform(1), const BoxDecoration());
       });
 
       test('lerpBoxDecoration handles nulls', () {
@@ -555,6 +791,27 @@ void main() {
         final LinearGradient to = tween.lerpGradient(
             1.0, kLinear3, null, kBlue, kRed)! as LinearGradient;
         expect(to.colors, <Color>[kRed, kRed, kRed]);
+      });
+
+      test('supports all built-in types', () {
+        for (final Gradient gradient in <Gradient>[kLinear3, kRadial, kSweep]) {
+          final Gradient appearing =
+              tween.lerpGradient(0.5, null, gradient, kBlue, kRed)!;
+          final Gradient disappearing =
+              tween.lerpGradient(0.5, gradient, null, kRed, kBlue)!;
+          expect(appearing.runtimeType, gradient.runtimeType);
+          expect(appearing, disappearing);
+          expect(appearing.colors, <Color>[
+            for (final Color color in gradient.colors)
+              Color.lerp(kBlue, color, 0.5)!,
+          ]);
+        }
+      });
+
+      test('returns null for one gradient of another type', () {
+        const Gradient custom = TestGradient(colors: <Color>[kBlue, kRed]);
+        expect(tween.lerpGradient(0.5, null, custom, kBlue, kRed), isNull);
+        expect(tween.lerpGradient(0.5, custom, null, kBlue, kRed), isNull);
       });
 
       test('lerps two gradients with Gradient.lerp', () {
@@ -676,7 +933,7 @@ void main() {
       final Decoration mix = lerpAt(kBorderedBox, kRedImageBox, 0.5);
 
       test('returns the exact begin and end at t = 0 and t = 1', () {
-        expect(mix, isA<BoxDecorationMix>());
+        expect(mix, isA<DecorationMix>());
         final SmoothDecorationTween tween =
             SmoothDecorationTween(begin: mix, end: kCircleBox);
         expect(tween.transform(0), same(mix));
@@ -745,6 +1002,57 @@ void main() {
       }
     });
 
+    testWidgets('an opaque box stays opaque', (WidgetTester tester) async {
+      await precacheTestImages(tester);
+      final Map<String, BoxDecoration> boxes = <String, BoxDecoration>{
+        'color': kRedBox,
+        'linear': kLinear4Box,
+        'radial': kRadialBox,
+        'sweep': kSweepBox,
+        'image': kRedImageBox,
+        'color and image': kRedImageBox.copyWith(color: kBlue),
+        'border': kBorderedBox,
+      };
+      for (final MapEntry<String, BoxDecoration>(key: from, value: begin)
+          in boxes.entries) {
+        for (final MapEntry<String, BoxDecoration>(key: to, value: end)
+            in boxes.entries) {
+          for (final double t in <double>[0.2, 0.5]) {
+            // Something black behind the box must not make a difference.
+            final Decoration decoration = lerpAt(begin, end, t);
+            final Pixels onWhite = await renderDecoration(tester, decoration);
+            final Pixels onBlack = await renderWidget(
+              tester,
+              ColoredBox(
+                color: const Color(0xFF000000),
+                child: DecoratedBox(decoration: decoration),
+              ),
+            );
+            expect(onBlack.at(30, 40),
+                matchesColor(onWhite.at(30, 40), tolerance: 1),
+                reason: '$from to $to at $t');
+          }
+        }
+      }
+    });
+
+    testWidgets('a shadow that appears is invisible at first',
+        (WidgetTester tester) async {
+      const BoxDecoration glass = BoxDecoration(color: Color(0x20FFFFFF));
+      final Pixels before = await renderDecoration(tester, glass);
+      final Pixels start = await renderDecoration(
+        tester,
+        lerpAt(
+          glass,
+          glass.copyWith(boxShadow: const <BoxShadow>[
+            BoxShadow(offset: Offset(0, 4), blurRadius: 8),
+          ]),
+          0.01,
+        ),
+      );
+      expect(start.at(30, 30), matchesColor(before.at(30, 30), tolerance: 3));
+    });
+
     testWidgets('image to image paints the expected colors',
         (WidgetTester tester) async {
       await precacheTestImages(tester);
@@ -754,7 +1062,6 @@ void main() {
           SmoothDecorationTween(begin: kRedImageBox, end: blue);
       final Pixels pixels =
           await renderDecoration(tester, tween.transform(0.5));
-      // The first image stays opaque, the second one fades in on top of it.
       expect(pixels.at(30, 30),
           matchesColor(const Color(0xFF800080), tolerance: 3));
       // Outside of the decoration.
@@ -770,9 +1077,9 @@ void main() {
       );
       final Pixels pixels =
           await renderDecoration(tester, tween.transform(0.5));
-      // Blue at 50% over white, then red at 50% on top.
+      // Nothing of the white page behind it.
       expect(pixels.at(30, 30),
-          matchesColor(const Color(0xFFBF4080), tolerance: 3));
+          matchesColor(const Color(0xFF800080), tolerance: 3));
     });
   });
 }

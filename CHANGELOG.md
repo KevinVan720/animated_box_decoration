@@ -48,3 +48,26 @@ Update dependency
 * Custom `Gradient` types no longer disappear when animating from or to a color.
 * Update the image painting code to match the latest Flutter (multiple views,
   opacity clamping, memory allocation tracking).
+
+## 0.0.9
+
+* Opaque boxes now stay opaque all the way. Half way between a color or gradient
+  and an image, or between two kinds of gradients, 25% of what is behind the box
+  used to shine through.
+* A `GradientRotation` now rotates. It used to jump half way.
+* Color stops now move to their new places, and hard edges between two colors stay
+  sharp. They used to be blurry on the way.
+* Gradients appear and disappear in their own colors. They used to look whitish
+  on the way.
+* Shadows that appear or disappear also fade. Under a translucent box, they used
+  to be visible right away.
+* Different blend modes and tile modes are cross-faded, instead of switching half
+  way. Some blend modes also used to erase what is behind the box.
+* Gradients and decorations of your own can interpolate themselves with `lerpFrom`
+  and `lerpTo`, like everywhere else in Flutter.
+* A `SmoothDecorationTween` without a `begin` or an `end` no longer throws at that
+  end of the animation.
+* Animations that are interrupted again and again no longer get slower each time.
+* Images keep all their properties on the way, including the `placeholder` of
+  newer Flutter versions.
+* New documentation and a new example.

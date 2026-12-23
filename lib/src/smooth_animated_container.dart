@@ -3,23 +3,38 @@ import 'package:flutter/widgets.dart';
 
 import 'smooth_decoration_tween.dart';
 
-/// Animated version of [Container] that gradually changes its values over a
-/// period of time, like [AnimatedContainer], but animates its [decoration] and
-/// [foregroundDecoration] with a [SmoothDecorationTween].
+/// A [Container] that animates to its new values when they change, like
+/// [AnimatedContainer], and that goes smoothly from any background to any other.
 ///
-/// This means that it smoothly animates between a color and a gradient,
-/// between gradients of different types, and from, to or between images,
-/// which [AnimatedContainer] does not.
+/// {@tool snippet}
 ///
-/// The [SmoothAnimatedContainer] will automatically animate between the old
-/// and new values of properties when they change using the provided curve and
-/// duration. Properties that are null are not animated. Its child and
-/// descendants are not animated.
+/// ```dart
+/// SmoothAnimatedContainer(
+///   duration: const Duration(milliseconds: 300),
+///   decoration: isSelected
+///       ? const BoxDecoration(
+///           gradient: LinearGradient(
+///             colors: <Color>[Color(0xFF3F51B5), Color(0xFF9C27B0)],
+///           ),
+///         )
+///       : const BoxDecoration(color: Color(0xFFFFFFFF)),
+/// )
+/// ```
+/// {@end-tool}
+///
+/// The [decoration] and the [foregroundDecoration] are animated with a
+/// [SmoothDecorationTween]. An opaque [BoxDecoration] stays opaque on the way,
+/// even between a color, a gradient and an image. In an [AnimatedContainer] it
+/// becomes see-through. Other decorations are animated like there.
+///
+/// If a value changes again during the animation, the container continues from
+/// what it is showing. Values that are null are not animated, and neither is the
+/// [child].
 ///
 /// See also:
 ///
 ///  * [AnimatedContainer], the widget this one is modeled after.
-///  * [SmoothDecorationTween], which interpolates the decorations.
+///  * [SmoothDecorationTween], to use an animation of your own.
 class SmoothAnimatedContainer extends ImplicitlyAnimatedWidget {
   /// Creates a container that animates its parameters implicitly.
   SmoothAnimatedContainer({

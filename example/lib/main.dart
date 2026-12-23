@@ -1,260 +1,402 @@
-import 'package:flutter/material.dart';
-import 'package:animated_box_decoration/animated_box_decoration.dart';
+import 'dart:math' as math;
 
-void main() {
-  runApp(const MyApp());
-}
+import 'package:animated_box_decoration/animated_box_decoration.dart';
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MyApp());
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // Try running your application with "flutter run". You'll see the
-        // application has a blue toolbar. Then, without quitting the app, try
-        // changing the primarySwatch below to Colors.green and then invoke
-        // "hot reload" (press "r" in the console where you ran "flutter run",
-        // or simply save your changes to "hot reload" in a Flutter IDE).
-        // Notice that the counter didn't reset back to zero; the application
-        // is not restarted.
-        primarySwatch: Colors.blue,
+      title: 'animated_box_decoration example',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(colorSchemeSeed: Colors.indigo),
+      darkTheme: ThemeData(
+        colorSchemeSeed: Colors.indigo,
+        brightness: Brightness.dark,
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      home: const ExamplePage(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
-
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
-
-class _MyHomePageState extends State<MyHomePage> {
-  bool toggleStyle = true;
-
-  final Decoration _colorDeco1 = BoxDecoration(color: Colors.blue);
-  final Decoration _colorDeco2 = BoxDecoration(color: Colors.red);
-
-  final Decoration _linearGradientDeco1 = BoxDecoration(
-      gradient: LinearGradient(colors: [
-    Colors.black87,
-    Color(0xFF04619f),
-    Color(0xFF358f74),
-    Color(0xFF923cb5),
-    Colors.black87,
-  ], stops: [
-    0.1,
-    0.3,
-    0.45,
-    0.8,
-    0.98
-  ]));
-  final Decoration _linearGradientDeco2 = BoxDecoration(
-      gradient: LinearGradient(colors: [
-    Color(0xFFF6EA41),
-    Color(0xFFEEBD89),
-    Color(0xFFD13ABD),
-    Color(0xFFAEBAF8),
-  ]));
-  final Decoration _sweepGradientDeco1 = BoxDecoration(
-      gradient: SweepGradient(
-          center: Alignment(0.13, 0.1),
-          startAngle: 0.5,
-          endAngle: 6.3,
-          colors: [
-        Color(0xFFF6EA41),
-        Color(0xFFEEBD89),
-        Color(0xFFD13ABD),
-        Color(0xFFB60F46),
-        Color(0xFFF6EA41),
-      ],
-          stops: [
-        0.01,
-        0.2,
-        0.7,
-        0.8,
-        0.98
-      ]));
-
-  final Decoration _imageDeco1 = BoxDecoration(
-      image: DecorationImage(
-          //opacity: 0.5,
-          fit: BoxFit.fill,
-          image: AssetImage("images/mojave_day_2.jpg")));
-
-  final Decoration _imageDeco2 = BoxDecoration(
-      image: DecorationImage(
-          fit: BoxFit.fill, image: AssetImage("images/mojave_day_3.jpg")));
+class ExamplePage extends StatelessWidget {
+  const ExamplePage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title),
-      ),
+      appBar: AppBar(title: const Text('animated_box_decoration')),
       body: Center(
-        child: DefaultTextStyle(
-          style: TextStyle(fontSize: 20, height: 2),
-          textAlign: TextAlign.center,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
           child: ListView(
-            children: <Widget>[
-              Text("Left: AnimatedContainer, right: SmoothAnimatedContainer"),
-              Text("Animate between two colors"),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  AnimatedContainer(
-                    width: 200,
-                    height: 200,
-                    duration: Duration(seconds: 1),
-                    decoration: toggleStyle ? _colorDeco1 : _colorDeco2,
-                  ),
-                  SmoothAnimatedContainer(
-                    width: 200,
-                    height: 200,
-                    duration: Duration(seconds: 1),
-                    decoration: toggleStyle ? _colorDeco1 : _colorDeco2,
-                  )
-                ],
-              ),
-              Text("Animate between a color and a linear gradient"),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  AnimatedContainer(
-                    width: 200,
-                    height: 200,
-                    duration: Duration(seconds: 1),
-                    decoration:
-                        toggleStyle ? _colorDeco1 : _linearGradientDeco1,
-                  ),
-                  SmoothAnimatedContainer(
-                    width: 200,
-                    height: 200,
-                    duration: Duration(seconds: 1),
-                    decoration:
-                        toggleStyle ? _colorDeco1 : _linearGradientDeco1,
-                  )
-                ],
-              ),
-              Text("Animate between two linear gradient"),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  AnimatedContainer(
-                    width: 200,
-                    height: 200,
-                    duration: Duration(seconds: 1),
-                    decoration: toggleStyle
-                        ? _linearGradientDeco1
-                        : _linearGradientDeco2,
-                  ),
-                  SmoothAnimatedContainer(
-                    width: 200,
-                    height: 200,
-                    duration: Duration(seconds: 1),
-                    decoration: toggleStyle
-                        ? _linearGradientDeco1
-                        : _linearGradientDeco2,
-                  )
-                ],
-              ),
-              Text("Animate between a linear gradient and a sweep gradient"),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  AnimatedContainer(
-                    width: 200,
-                    height: 200,
-                    duration: Duration(seconds: 1),
-                    decoration: toggleStyle
-                        ? _linearGradientDeco1
-                        : _sweepGradientDeco1,
-                  ),
-                  SmoothAnimatedContainer(
-                    width: 200,
-                    height: 200,
-                    duration: Duration(seconds: 1),
-                    decoration: toggleStyle
-                        ? _linearGradientDeco1
-                        : _sweepGradientDeco1,
-                  )
-                ],
-              ),
-              Text("Animate between a linear gradient and a image"),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  AnimatedContainer(
-                    width: 200,
-                    height: 200,
-                    duration: Duration(seconds: 1),
-                    decoration:
-                        toggleStyle ? _linearGradientDeco1 : _imageDeco1,
-                  ),
-                  SmoothAnimatedContainer(
-                    width: 200,
-                    height: 200,
-                    duration: Duration(seconds: 1),
-                    decoration:
-                        toggleStyle ? _linearGradientDeco1 : _imageDeco1,
-                  )
-                ],
-              ),
-              Text("Animate between two image"),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  AnimatedContainer(
-                    width: 400,
-                    height: 400,
-                    curve: Curves.easeInOut,
-                    duration: Duration(seconds: 2),
-                    decoration: toggleStyle ? _imageDeco1 : _imageDeco2,
-                  ),
-                  SmoothAnimatedContainer(
-                    width: 400,
-                    height: 400,
-                    duration: Duration(seconds: 2),
-                    curve: Curves.easeInOut,
-                    decoration: toggleStyle ? _imageDeco1 : _imageDeco2,
-                  )
-                ],
-              ),
-              SizedBox(
-                height: 200,
-              )
+            padding: const EdgeInsets.all(16),
+            children: const <Widget>[
+              Heading('Any background to any other'),
+              ComparisonDemo(),
+              Heading('A card that is selected'),
+              PlansDemo(),
+              Heading('A button that is pressed'),
+              ButtonDemo(),
             ],
           ),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          setState(() {
-            toggleStyle = !toggleStyle;
-          });
+    );
+  }
+}
+
+class Heading extends StatelessWidget {
+  const Heading(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+    );
+  }
+}
+
+/// The backgrounds to choose from.
+const Map<String, BoxDecoration> backgrounds = <String, BoxDecoration>{
+  'Color': BoxDecoration(color: Color(0xFF3F51B5)),
+  'Linear': BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: <Color>[Color(0xFFFF8A00), Color(0xFFE52E71)],
+    ),
+  ),
+  'Radial': BoxDecoration(
+    gradient: RadialGradient(
+      center: Alignment.topRight,
+      radius: 1.6,
+      colors: <Color>[Color(0xFF7CF5D0), Color(0xFF0B7A75), Color(0xFF10264A)],
+    ),
+  ),
+  'Sweep': BoxDecoration(
+    gradient: SweepGradient(
+      colors: <Color>[
+        Color(0xFFF6EA41),
+        Color(0xFFD13ABD),
+        Color(0xFF4568DC),
+        Color(0xFFF6EA41),
+      ],
+    ),
+  ),
+  'Day': BoxDecoration(
+    image: DecorationImage(
+      image: AssetImage('images/day.jpg'),
+      fit: BoxFit.cover,
+    ),
+  ),
+  'Night': BoxDecoration(
+    image: DecorationImage(
+      image: AssetImage('images/night.jpg'),
+      fit: BoxFit.cover,
+    ),
+  ),
+};
+
+/// Animates an [AnimatedContainer] and a [SmoothAnimatedContainer] to the same
+/// background.
+///
+/// Tap several backgrounds quickly to see that an animation can be interrupted.
+class ComparisonDemo extends StatefulWidget {
+  const ComparisonDemo({super.key});
+
+  @override
+  State<ComparisonDemo> createState() => _ComparisonDemoState();
+}
+
+class _ComparisonDemoState extends State<ComparisonDemo> {
+  String _selected = backgrounds.keys.first;
+  bool _isSlow = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final BoxDecoration decoration = backgrounds[_selected]!
+        .copyWith(borderRadius: BorderRadius.circular(24));
+    final Duration duration = Duration(milliseconds: _isSlow ? 4000 : 800);
+    return Column(
+      children: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: Preview(
+                name: 'AnimatedContainer',
+                child: AnimatedContainer(
+                  duration: duration,
+                  decoration: decoration,
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Preview(
+                name: 'SmoothAnimatedContainer',
+                child: SmoothAnimatedContainer(
+                  duration: duration,
+                  decoration: decoration,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.center,
+          children: <Widget>[
+            for (final String name in backgrounds.keys)
+              ChoiceChip(
+                avatar: DecoratedBox(
+                  decoration:
+                      backgrounds[name]!.copyWith(shape: BoxShape.circle),
+                  child: const SizedBox.expand(),
+                ),
+                label: Text(name),
+                showCheckmark: false,
+                selected: name == _selected,
+                onSelected: (_) => setState(() => _selected = name),
+              ),
+          ],
+        ),
+        SwitchListTile(
+          title: const Text('Slow motion'),
+          value: _isSlow,
+          onChanged: (bool value) => setState(() => _isSlow = value),
+        ),
+      ],
+    );
+  }
+}
+
+/// Shows [child] on a checkerboard, so that you notice if it is see-through.
+class Preview extends StatelessWidget {
+  const Preview({super.key, required this.name, required this.child});
+
+  final String name;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: <Widget>[
+        SizedBox(
+          height: 180,
+          width: double.infinity,
+          child: CustomPaint(
+            painter: CheckerboardPainter(
+              Theme.of(context).colorScheme.outlineVariant,
+            ),
+            child: Padding(padding: const EdgeInsets.all(12), child: child),
+          ),
+        ),
+        const SizedBox(height: 8),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(name, style: Theme.of(context).textTheme.labelLarge),
+        ),
+      ],
+    );
+  }
+}
+
+class CheckerboardPainter extends CustomPainter {
+  const CheckerboardPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const double side = 12;
+    final Paint paint = Paint()..color = color;
+    canvas.clipRect(Offset.zero & size);
+    for (int row = 0; row * side < size.height; row++) {
+      for (int column = row % 2; column * side < size.width; column += 2) {
+        canvas.drawRect(
+          Rect.fromLTWH(column * side, row * side, side, side),
+          paint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(CheckerboardPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+/// Animates a color, a border and a shadow together.
+class PlansDemo extends StatefulWidget {
+  const PlansDemo({super.key});
+
+  @override
+  State<PlansDemo> createState() => _PlansDemoState();
+}
+
+class _PlansDemoState extends State<PlansDemo> {
+  static const Map<String, String> _plans = <String, String>{
+    'Free': r'$0',
+    'Pro': r'$8',
+    'Team': r'$20',
+  };
+
+  String _selected = 'Pro';
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        for (final MapEntry<String, String>(key: name, value: price)
+            in _plans.entries)
+          Expanded(
+            child: PlanCard(
+              name: name,
+              price: price,
+              isSelected: name == _selected,
+              onSelected: () => setState(() => _selected = name),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class PlanCard extends StatelessWidget {
+  const PlanCard({
+    super.key,
+    required this.name,
+    required this.price,
+    required this.isSelected,
+    required this.onSelected,
+  });
+
+  final String name;
+  final String price;
+  final bool isSelected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: GestureDetector(
+        onTap: onSelected,
+        child: SmoothAnimatedContainer(
+          duration: const Duration(milliseconds: 400),
+          curve: Curves.easeInOut,
+          margin: const EdgeInsets.symmetric(horizontal: 6),
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          decoration: isSelected
+              ? const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: <Color>[Color(0xFF6A5AE0), Color(0xFF2B2D8C)],
+                  ),
+                  borderRadius: BorderRadius.all(Radius.circular(24)),
+                  boxShadow: <BoxShadow>[
+                    BoxShadow(
+                      color: Color(0x806A5AE0),
+                      offset: Offset(0, 8),
+                      blurRadius: 20,
+                    ),
+                  ],
+                )
+              : BoxDecoration(
+                  color: colors.surface,
+                  border: Border.all(color: colors.outlineVariant),
+                  borderRadius: const BorderRadius.all(Radius.circular(12)),
+                ),
+          child: AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 400),
+            style: Theme.of(context).textTheme.bodyLarge!.copyWith(
+                  color: isSelected ? Colors.white : colors.onSurface,
+                ),
+            child: Column(
+              children: <Widget>[
+                Text(name),
+                Text(
+                  price,
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Rotates the gradient of a button while it is hovered, focused or pressed.
+class ButtonDemo extends StatefulWidget {
+  const ButtonDemo({super.key});
+
+  @override
+  State<ButtonDemo> createState() => _ButtonDemoState();
+}
+
+class _ButtonDemoState extends State<ButtonDemo> {
+  final WidgetStatesController _states = WidgetStatesController();
+
+  @override
+  void dispose() {
+    _states.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ListenableBuilder(
+        listenable: _states,
+        builder: (BuildContext context, Widget? child) {
+          final bool isActive = _states.value.isNotEmpty;
+          return SmoothAnimatedContainer(
+            duration: const Duration(milliseconds: 600),
+            curve: Curves.easeOut,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(40),
+              gradient: LinearGradient(
+                colors: const <Color>[Color(0xFFFF8A00), Color(0xFFD13ABD)],
+                transform: GradientRotation(isActive ? math.pi : 0),
+              ),
+              boxShadow: <BoxShadow>[
+                if (isActive)
+                  const BoxShadow(color: Color(0x99E52E71), blurRadius: 24),
+              ],
+            ),
+            child: child,
+          );
         },
-        child: const Icon(Icons.refresh),
-      ), // This trailing comma makes auto-formatting nicer for build methods.
+        child: TextButton(
+          statesController: _states,
+          style: TextButton.styleFrom(
+            foregroundColor: Colors.white,
+            overlayColor: Colors.transparent,
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
+          ),
+          onPressed: () {},
+          child: const Text('Get started'),
+        ),
+      ),
     );
   }
 }
