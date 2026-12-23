@@ -1,7 +1,21 @@
 name: animated_box_decoration
-description: Lets you smoothly animate between two BoxDecoration.
-version: 0.0.8
+description: >-
+  A container that animates smoothly between colors, gradients and images, where
+  AnimatedContainer jumps or fades through nothing.
+version: 0.0.9
+homepage: https://github.com/KevinVan720/animated_box_decoration
 repository: https://github.com/KevinVan720/animated_box_decoration
+issue_tracker: https://github.com/KevinVan720/animated_box_decoration/issues
+topics:
+  - animation
+  - gradient
+  - container
+  - widget
+screenshots:
+  - description: AnimatedContainer and SmoothAnimatedContainer, frame by frame.
+    path: screenshots/frames.webp
+  - description: Both of them, going through colors, gradients and images.
+    path: screenshots/demo.webp
 
 environment:
   sdk: ">=3.6.0 <4.0.0"
@@ -12,8 +26,8 @@ dependencies:
     sdk: flutter
 
 dev_dependencies:
+  flutter_lints: ">=5.0.0 <7.0.0"
   flutter_test:
     sdk: flutter
-  flutter_lints: ^6.0.0
 
 flutter:

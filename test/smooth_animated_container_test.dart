@@ -1,5 +1,5 @@
 import 'package:animated_box_decoration/animated_box_decoration.dart';
-import 'package:animated_box_decoration/src/box_decoration_mix.dart';
+import 'package:animated_box_decoration/src/decoration_mix.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,6 +118,41 @@ void main() {
       expect(properties['duration'], kDuration.inMilliseconds);
     });
 
+    testWidgets('exposes what it animates for diagnostics',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(wrap(SmoothAnimatedContainer(
+        duration: kDuration,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(1),
+        decoration: kBlueBox,
+        foregroundDecoration: kLinearBox,
+        constraints: const BoxConstraints(maxWidth: 10),
+        margin: const EdgeInsets.all(2),
+        transform: Matrix4.identity(),
+        transformAlignment: Alignment.topLeft,
+      )));
+      final DiagnosticPropertiesBuilder builder = DiagnosticPropertiesBuilder();
+      tester
+          .state(find.byType(SmoothAnimatedContainer))
+          .debugFillProperties(builder);
+      final Map<String?, Object?> properties = <String?, Object?>{
+        for (final DiagnosticsNode node in builder.properties)
+          node.name: node.value,
+      };
+      for (final String name in <String>[
+        'alignment',
+        'padding',
+        'bg',
+        'fg',
+        'constraints',
+        'margin',
+        'transform',
+        'transformAlignment',
+      ]) {
+        expect(properties[name], isA<Tween<Object?>>(), reason: name);
+      }
+    });
+
     testWidgets('animates between two colors and ends at the target',
         (WidgetTester tester) async {
       int ends = 0;
@@ -176,7 +211,7 @@ void main() {
       await tester.pump(kDuration ~/ 2);
       expect(
         paintedDecoration(tester, position: DecorationPosition.foreground),
-        isA<BoxDecorationMix>(),
+        isA<DecorationMix>(),
       );
       await tester.pump(kDuration ~/ 2);
       expect(
@@ -370,7 +405,7 @@ void main() {
       await tester.pumpWidget(build(
           BoxDecoration(shape: BoxShape.circle, image: kRedImageBox.image)));
       await tester.pump(kDuration ~/ 4);
-      expect(paintedDecoration(tester), isA<BoxDecorationMix>());
+      expect(paintedDecoration(tester), isA<DecorationMix>());
       await tester.tapAt(const Offset(2, 2));
       expect(taps, 0);
       await tester.tapAt(const Offset(20, 20));
