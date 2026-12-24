@@ -71,3 +71,9 @@ Update dependency
 * Images keep all their properties on the way, including the `placeholder` of
   newer Flutter versions.
 * New documentation and a new example.
+
+## 0.0.10
+
+* Of two colors, the more opaque one now counts more on the way, as in CSS. A white
+  box that appears from `Colors.transparent` used to be gray half way, because that
+  is a transparent black. This is about colors, gradients and shadows.

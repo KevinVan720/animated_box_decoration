@@ -4,6 +4,18 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+/// Interpolates between two colors, where the more opaque one counts more.
+///
+/// [Color.lerp] also mixes in a color that nobody can see. So a white box that
+/// appears from `Colors.transparent`, which is black, is gray on the way.
+Color? lerpColor(Color? a, Color? b, double t) {
+  final Color? color = Color.lerp(a, b, t);
+  if (a == null || b == null || a.a == b.a) return color;
+  final double opacity = a.a * (1.0 - t) + b.a * t;
+  if (opacity <= 0.0) return color;
+  return Color.lerp(a, b, b.a * t / opacity)!.withValues(alpha: color!.a);
+}
+
 /// Interpolates between the shapes, corners, borders and shadows of [a] and
 /// [b].
 ///
@@ -40,7 +52,7 @@ BoxDecoration? lerpBackground(BoxDecoration a, BoxDecoration b, double t) {
     if (gradient == null) return null;
   } else {
     if (!_canLerpColors(<Color?>[aColor, bColor])) return null;
-    color = Color.lerp(aColor, bColor, t);
+    color = lerpColor(aColor, bColor, t);
   }
   return BoxDecoration(
     color: color,
@@ -119,7 +131,17 @@ Gradient? lerpGradients(
     // Flutter blurs hard edges between two colors here, and they would be back
     // all of a sudden at the end.
     if (_hasHardEdge(a) || _hasHardEdge(b)) return null;
-    return _copyGradient(result, transform: transform);
+    // Both of them, with a color at each stop that one of them has.
+    final List<Color> begin = Gradient.lerp(a, b, 0.0)!.colors;
+    final List<Color> end = Gradient.lerp(a, b, 1.0)!.colors;
+    return _copyGradient(
+      result,
+      colors: <Color>[
+        for (int i = 0; i < begin.length; i += 1)
+          lerpColor(begin[i], end[i], t)!,
+      ],
+      transform: transform,
+    );
   }
   final List<double> aStops = _stopsOf(a);
   final List<double> bStops = _stopsOf(b);
@@ -127,7 +149,7 @@ Gradient? lerpGradients(
     result,
     colors: <Color>[
       for (int i = 0; i < a.colors.length; i += 1)
-        Color.lerp(a.colors[i], b.colors[i], t)!,
+        lerpColor(a.colors[i], b.colors[i], t)!,
     ],
     stops: <double>[
       for (int i = 0; i < a.colors.length; i += 1)
@@ -261,7 +283,7 @@ BoxShadow _transparent(BoxShadow shadow) {
 
 BoxShadow _lerpShadow(BoxShadow a, BoxShadow b, double t) {
   return BoxShadow(
-    color: Color.lerp(a.color, b.color, t)!,
+    color: lerpColor(a.color, b.color, t)!,
     offset: Offset.lerp(a.offset, b.offset, t)!,
     // It can't be negative, which happens if t is not between 0 and 1.
     blurRadius: math.max(0.0, lerpDouble(a.blurRadius, b.blurRadius, t)!),

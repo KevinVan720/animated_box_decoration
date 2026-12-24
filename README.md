@@ -55,6 +55,7 @@ DecoratedBoxTransition(
 | Between | `AnimatedContainer` | `SmoothAnimatedContainer` |
 | --- | --- | --- |
 | A color and a gradient | 75% see-through half way | The color turns into the gradient |
+| `Colors.transparent` and white | Gray half way | Fades |
 | Two kinds of gradients | Gone half way | Cross-fades |
 | An image and a color or gradient | 25% see-through half way | Cross-fades |
 | Two images | Cross-fades | Cross-fades |
@@ -65,8 +66,9 @@ DecoratedBoxTransition(
 | A circle and a rounded rectangle | Fails an assertion | Switches half way |
 
 Everything else is the same: colors, borders, corners, the size, the padding and
-so on. Shadows also fade when they appear or disappear, and a blend mode that
-stays the same is kept on the way.
+so on. The more opaque one of two colors counts more, as in CSS. Shadows also fade
+when they appear or disappear, and a blend mode that stays the same is kept on the
+way.
 
 ## Good to know
 
