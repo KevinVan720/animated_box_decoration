@@ -11,7 +11,8 @@ import 'lerp_box_decoration.dart';
 ///
 /// Two [BoxDecoration]s are interpolated like this:
 ///
-///  * Colors turn into other colors and into gradients.
+///  * Colors turn into other colors and into gradients. The more opaque one
+///    counts more, so a box that appears from `Colors.transparent` only fades.
 ///  * Gradients of the same kind turn into each other. Their color stops move,
 ///    and a [GradientRotation] rotates.
 ///  * All other backgrounds are cross-faded: images, gradients of different

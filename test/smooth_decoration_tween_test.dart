@@ -443,9 +443,14 @@ void main() {
         ]) {
           final Gradient gradient = (result as BoxDecoration).gradient!;
           expect(gradient.stops, <double>[0, 0.5, 0.5, 1]);
+          // How much is there of the green, and of the other color?
+          final double green = 0.75 * kTranslucentGreen.a;
+          const double other = 0.25;
           expect(gradient.colors, <Matcher>[
             for (final Color color in box.gradient!.colors)
-              matchesColor(Color.lerp(kTranslucentGreen, color, 0.25)!),
+              matchesColor(
+                  Color.lerp(kTranslucentGreen, color, other / (green + other))!
+                      .withValues(alpha: green + other)),
           ]);
         }
       });
@@ -1102,6 +1107,138 @@ void main() {
       // Nothing of the white page behind it.
       expect(pixels.at(30, 30),
           matchesColor(const Color(0xFF800080), tolerance: 3));
+    });
+  });
+
+  group('Of two colors, the more opaque one counts more', () {
+    const Color white = Color(0xFFFFFFFF);
+    const Color black = Color(0xFF000000);
+    const Color transparent = Color(0x00000000);
+    const Color yellow = Color(0xFFFFCC00);
+
+    BoxDecoration between(BoxDecoration a, BoxDecoration b, double t) =>
+        SmoothDecorationTween(begin: a, end: b).lerp(t) as BoxDecoration;
+    void expectColor(Color? actual, Color expected) {
+      expect(actual!.a, closeTo(expected.a, 1e-9));
+      expect(actual.r, closeTo(expected.r, 1e-9));
+      expect(actual.g, closeTo(expected.g, 1e-9));
+      expect(actual.b, closeTo(expected.b, 1e-9));
+    }
+
+    test('so nothing gets dark on the way from transparent', () {
+      for (final double t in <double>[0.01, 0.3, 0.5, 0.99]) {
+        final Color expected = white.withValues(alpha: t);
+        expectColor(
+            between(const BoxDecoration(color: transparent),
+                    const BoxDecoration(color: white), t)
+                .color,
+            expected);
+        expectColor(
+            between(const BoxDecoration(color: white),
+                    const BoxDecoration(color: transparent), 1 - t)
+                .color,
+            expected);
+        for (final Gradient gradient in const <Gradient>[
+          LinearGradient(colors: <Color>[white, white]),
+          RadialGradient(colors: <Color>[white, white, white]),
+          SweepGradient(colors: <Color>[white, white]),
+        ]) {
+          for (final BoxDecoration nothing in const <BoxDecoration>[
+            BoxDecoration(),
+            BoxDecoration(color: transparent),
+            BoxDecoration(color: Color(0x00FF0000)),
+          ]) {
+            final BoxDecoration box =
+                between(nothing, BoxDecoration(gradient: gradient), t);
+            for (final Color color in box.gradient!.colors) {
+              expectColor(color, expected);
+            }
+          }
+        }
+        // They don't have the same number of colors.
+        final Gradient gradient = between(
+                const BoxDecoration(
+                    gradient: LinearGradient(
+                        colors: <Color>[transparent, transparent])),
+                const BoxDecoration(
+                    gradient:
+                        LinearGradient(colors: <Color>[white, black, white])),
+                t)
+            .gradient!;
+        expect(gradient.stops, <double>[0, 0.5, 1]);
+        for (int i = 0; i < 3; i += 1) {
+          expectColor(gradient.colors[i],
+              (i == 1 ? black : white).withValues(alpha: t));
+        }
+        expectColor(
+            between(
+                    const BoxDecoration(boxShadow: <BoxShadow>[
+                      BoxShadow(color: transparent, blurRadius: 3)
+                    ]),
+                    const BoxDecoration(boxShadow: <BoxShadow>[
+                      BoxShadow(color: white, blurRadius: 3)
+                    ]),
+                    t)
+                .boxShadow!
+                .single
+                .color,
+            expected);
+      }
+    });
+
+    test('and one that has almost faded away is almost not there', () {
+      const BoxDecoration end =
+          BoxDecoration(gradient: LinearGradient(colors: <Color>[kBlue, kRed]));
+      final BoxDecoration almost =
+          BoxDecoration(color: yellow.withValues(alpha: 1e-4));
+      for (final double t in <double>[0.2, 0.5, 0.8]) {
+        final List<Color> without =
+            between(const BoxDecoration(), end, t).gradient!.colors;
+        final List<Color> with_ = between(almost, end, t).gradient!.colors;
+        for (int i = 0; i < 2; i += 1) {
+          expect(with_[i].r, closeTo(without[i].r, 1e-3));
+          expect(with_[i].g, closeTo(without[i].g, 1e-3));
+          expect(with_[i].b, closeTo(without[i].b, 1e-3));
+          expect(with_[i].a, closeTo(without[i].a, 1e-3));
+        }
+      }
+    });
+
+    test('and nothing changes if both are equally opaque', () {
+      for (final double opacity in <double>[1, 0.4, 0]) {
+        final Color a = kBlue.withValues(alpha: opacity);
+        final Color b = yellow.withValues(alpha: opacity);
+        for (final double t in <double>[-0.2, 0.3, 0.5, 1.2]) {
+          expect(
+              between(BoxDecoration(color: a), BoxDecoration(color: b), t)
+                  .color,
+              Color.lerp(a, b, t));
+        }
+      }
+    });
+
+    test('also if a curve overshoots', () {
+      final Color a = kBlue.withValues(alpha: 0.2);
+      for (final double t in <double>[-3, -0.3, 1.3, 3]) {
+        for (final (Color begin, Color end) in <(Color, Color)>[
+          (a, yellow),
+          (yellow, a),
+          (transparent, a),
+          (a, transparent),
+        ]) {
+          final Color color =
+              between(BoxDecoration(color: begin), BoxDecoration(color: end), t)
+                  .color!;
+          for (final double part in <double>[
+            color.a,
+            color.r,
+            color.g,
+            color.b
+          ]) {
+            expect(part, inInclusiveRange(0, 1));
+          }
+        }
+      }
     });
   });
 }
